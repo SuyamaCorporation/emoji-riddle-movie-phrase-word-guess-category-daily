@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>絵文字なぞなぞ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .emoji-display { font-size: 3.5rem; letter-spacing: 0.15em; }
+  .shake { animation: shake 0.4s ease; }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-8px)}
+    40%{transform:translateX(8px)}
+    60%{transform:translateX(-6px)}
+    80%{transform:translateX(6px)}
+  }
+  .bounce-in { animation: bounceIn 0.5s ease; }
+  @keyframes bounceIn {
+    0%{transform:scale(0.5);opacity:0}
+    70%{transform:scale(1.1)}
+    100%{transform:scale(1);opacity:1}
+  }
+  .pulse-green { animation: pulseGreen 0.6s ease; }
+  @keyframes pulseGreen {
+    0%,100%{background-color:transparent}
+    50%{background-color:#d1fae5}
+  }
+</style>
+</head>
+<body class="bg-gradient-to-br from-yellow-50 to-orange-50 min-h-screen">
+<div class="max-w-lg mx-auto p-4">
+  <!-- Header -->
+  <header class="text-center py-6">
+    <h1 class="text-3xl font-bold text-orange-600">🤔 絵文字なぞなぞ</h1>
+    <p class="text-gray-500 text-sm mt-1">絵文字の組み合わせから答えを当てよう！</p>
+  </header>
+
+  <!-- Stats Bar -->
+  <div class="flex justify-between items-center bg-white rounded-2xl shadow p-3 mb-4 text-sm">
+    <div class="text-center">
+      <div class="font-bold text-orange-500" id="streakCount">0</div>
+      <div class="text-gray-400 text-xs">🔥 連続</div>
+    </div>
+    <div class="text-center">
+      <div class="font-bold text-blue-500" id="correctCount">0</div>
+      <div class="text-gray-400 text-xs">✅ 正解</div>
+    </div>
+    <div class="text-center">
+      <div class="font-bold text-purple-500" id="accuracyRate">-</div>
+      <div class="text-gray-400 text-xs">📊 正解率</div>
+    </div>
+    <div class="text-center">
+      <div class="font-bold text-green-500" id="totalPlayed">0</div>
+      <div class="text-gray-400 text-xs">🎮 プレイ数</div>
+    </div>
+  </div>
+
+  <!-- Mode Tabs -->
+  <div class="flex gap-2 mb-4 overflow-x-auto pb-1">
+    <button onclick="setMode('all')" id="tab-all" class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium bg-orange-500 text-white">全て</button>
+    <button onclick="setMode('movie')" id="tab-movie" class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-600">🎬 映画</button>
+    <button onclick="setMode('proverb')" id="tab-proverb" class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-600">📖 ことわざ</button>
+    <button onclick="setMode('food')" id="tab-food" class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-600">🍽️ 食べ物</button>
+    <button onclick="setMode('culture')" id="tab-culture" class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-600">🎸 文化</button>
+    <button onclick="setMode('daily')" id="tab-daily" class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-600">📅 デイリー</button>
+  </div>
+
+  <!-- Difficulty -->
+  <div class="flex gap-2 mb-4 justify-center">
+    <button onclick="setDifficulty(1)" id="diff-1" class="diff-btn px-3 py-1 rounded-full text-xs font-medium bg-green-500 text-white">初級</button>
+    <button onclick="setDifficulty(2)" id="diff-2" class="diff-btn px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">中級</button>
+    <button onclick="setDifficulty(3)" id="diff-3" class="diff-btn px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">上級</button>
+  </div>
+
+  <!-- Timer Mode Toggle -->
+  <div class="flex justify-end mb-2">
+    <label class="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+      <span>⏱️ 制限時間モード</span>
+      <input type="checkbox" id="timerToggle" onchange="toggleTimer()" class="w-4 h-4 cursor-pointer">
+    </label>
+  </div>
+
+  <!-- Timer Bar -->
+  <div id="timerContainer" class="hidden mb-3">
+    <div class="bg-gray-200 rounded-full h-3 overflow-hidden">
+      <div id="timerBar" class="h-3 bg-gradient-to-r from-green-400 to-orange-400 transition-all duration-1000 rounded-full" style="width:100%"></div>
+    </div>
+    <div class="text-right text-xs text-gray-500 mt-1" id="timerText">30秒</div>
+  </div>
+
+  <!-- Quiz Card -->
+  <div id="quizCard" class="bg-white rounded-3xl shadow-lg p-6 mb-4">
+    <!-- Category Badge -->
+    <div class="flex justify-between items-center mb-4">
+      <span id="categoryBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-orange-100 text-orange-600">🎬 映画</span>
+      <span id="diffBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-500">初級</span>
+    </div>
+
+    <!-- Emoji Display -->
+    <div class="emoji-display text-center py-6 cursor-pointer select-none" id="emojiDisplay" onclick="showHintPop()" title="クリックでヒント">
+      🦁 👑
+    </div>
+    <p class="text-center text-xs text-gray-400 mb-4">（クリックで絵文字の意味ヒント）</p>
+
+    <!-- Emoji Hint Pop -->
+    <div id="emojiHintPop" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 mb-3 text-sm text-blue-700"></div>
+
+    <!-- Input -->
+    <div class="relative">
+      <input type="text" id="answerInput"
+        class="w-full border-2 border-gray-200 rounded-2xl px-4 py-3 text-lg text-center focus:outline-none focus:border-orange-400 transition-colors"
+        placeholder="答えを入力..."
+        onkeydown="if(event.key==='Enter')checkAnswer()"
+        aria-label="答えの入力欄">
+    </div>
+
+    <!-- Hint (first char) -->
+    <div id="firstCharHint" class="hidden mt-2 text-center text-sm text-purple-600 font-medium"></div>
+
+    <!-- Feedback -->
+    <div id="feedback" class="mt-3 text-center text-sm font-medium hidden"></div>
+
+    <!-- Correct Answer Reveal -->
+    <div id="answerReveal" class="hidden mt-3 bg-green-50 rounded-xl p-3 text-center">
+      <p class="text-xs text-gray-500">正解</p>
+      <p id="correctAnswerText" class="text-xl font-bold text-green-700"></p>
+      <p id="answerDesc" class="text-xs text-gray-500 mt-1"></p>
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="flex gap-3 mb-4">
+    <button onclick="checkAnswer()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-2xl transition-colors">
+      ✅ 答え合わせ
+    </button>
+    <button onclick="showFirstCharHint()" class="px-4 bg-purple-100 hover:bg-purple-200 text-purple-700 font-bold py-3 rounded-2xl transition-colors" aria-label="ヒントを表示">
+      💡 ヒント
+    </button>
+    <button onclick="nextQuestion()" class="px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 rounded-2xl transition-colors" aria-label="次の問題">
+      ⏭️ スキップ
+    </button>
+  </div>
+
+  <!-- Daily Challenge Section -->
+  <div id="dailySection" class="hidden bg-gradient-to-r from-purple-500 to-pink-500 rounded-2xl p-4 text-white">
+    <h2 class="font-bold text-lg mb-1">📅 今日のデイリーチャレンジ</h2>
+    <p class="text-sm opacity-90 mb-3">1日1問・今日の問題に挑戦！</p>
+    <div id="dailyStatus" class="text-sm"></div>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+  // 映画 (difficulty 1)
+  {emoji:'🦁👑', answer:'ライオンキング', hint:'ジャングルの王者の物語', category:'movie', difficulty:1, emojiHint:'ライオン＋王冠'},
+  {emoji:'🕷️🧑', answer:'スパイダーマン', hint:'クモの能力を持つヒーロー', category:'movie', difficulty:1, emojiHint:'クモ＋人間'},
+  {emoji:'❄️👸', answer:'アナと雪の女王', hint:'魔法の力を持つ姉妹', category:'movie', difficulty:1, emojiHint:'雪＋お姫様'},
+  {emoji:'🐟🔍', answer:'ファインディングニモ', hint:'迷子になった魚を探す旅', category:'movie', difficulty:1, emojiHint:'魚＋探す'},
+  {emoji:'🧸✈️', answer:'くまのプーさん', hint:'百エーカーの森の仲間たち', category:'movie', difficulty:1, emojiHint:'クマのぬいぐるみ＋飛行機'},
+  {emoji:'🧙‍♂️⚡', answer:'ハリーポッター', hint:'魔法使いの学校', category:'movie', difficulty:1, emojiHint:'魔法使い＋稲妻'},
+  {emoji:'🍫🏭', answer:'チャーリーとチョコレート工場', hint:'黄金のチケットで工場見学', category:'movie', difficulty:2, emojiHint:'チョコレート＋工場'},
+  {emoji:'👻🏠', answer:'ゴーストバスターズ', hint:'幽霊退治のチーム', category:'movie', difficulty:1, emojiHint:'お化け＋家'},
+  {emoji:'🚀👨‍🚀🌍', answer:'インターステラー', hint:'ワームホールを通る宇宙旅行', category:'movie', difficulty:3, emojiHint:'ロケット＋宇宙飛行士＋地球'},
+  {emoji:'🧊❄️🏔️', answer:'フローズン', hint:'北欧風の氷の国', category:'movie', difficulty:2, emojiHint:'氷＋雪＋山'},
+  {emoji:'🐉🏔️', answer:'ドラゴンズレア', hint:'ドラゴンが住む山', category:'movie', difficulty:2, emojiHint:'ドラゴン＋山'},
+  {emoji:'🃏🃏🦇', answer:'ジョーカー', hint:'バットマンの宿敵', category:'movie', difficulty:2, emojiHint:'トランプのジョーカー＋コウモリ'},
+  {emoji:'🦸‍♀️👊⚡', answer:'ワンダーウーマン', hint:'アマゾン族の女戦士', category:'movie', difficulty:2, emojiHint:'スーパーヒーロー女性＋パンチ＋稲妻'},
+  {emoji:'🌊🏄🦈', answer:'ジョーズ', hint:'海の恐怖・巨大サメ', category:'movie', difficulty:1, emojiHint:'波＋サーフィン＋サメ'},
+  {emoji:'👨‍👩‍👧‍👦🏡🌳', answer:'インクレディブル・ファミリー', hint:'スーパーパワーを持つ家族', category:'movie', difficulty:2, emojiHint:'家族＋家＋木'},
+  // ことわざ (difficulty 1-3)
+  {emoji:'🐢🏃', answer:'急がば回れ', hint:'焦らず確実な方法が速い', category:'proverb', difficulty:1, emojiHint:'カメ（遅い）＋走る'},
+  {emoji:'🌧️☀️', answer:'雨降って地固まる', hint:'困難の後は安定する', category:'proverb', difficulty:1, emojiHint:'雨＋晴れ'},
+  {emoji:'🐦✋', answer:'一石二鳥', hint:'一つの行動で二つの成果', category:'proverb', difficulty:2, emojiHint:'鳥＋手'},
+  {emoji:'🐝🌸', answer:'花より団子', hint:'実利を精神的価値より優先', category:'proverb', difficulty:2, emojiHint:'ハチ＋花'},
+  {emoji:'🐱🐭', answer:'猫に鈴をつける', hint:'実行不可能な提案', category:'proverb', difficulty:3, emojiHint:'猫＋ネズミ'},
+  {emoji:'🌊⛵', answer:'船頭多くして船山に登る', hint:'指導者が多すぎると失敗する', category:'proverb', difficulty:3, emojiHint:'波＋船'},
+  {emoji:'🐸🌡️', answer:'ゆでガエル', hint:'徐々に悪化する状況に気づかない', category:'proverb', difficulty:2, emojiHint:'カエル＋温度計'},
+  {emoji:'💪🧠', answer:'知恵は力なり', hint:'知識があれば何でもできる', category:'proverb', difficulty:1, emojiHint:'筋肉（力）＋頭（知恵）'},
+  {emoji:'🌱🌳', answer:'木を見て森を見ず', hint:'細部にとらわれて全体を見失う', category:'proverb', difficulty:2, emojiHint:'芽＋大木'},
+  {emoji:'🐒🎭', answer:'猿も木から落ちる', hint:'名人でも失敗することがある', category:'proverb', difficulty:1, emojiHint:'サル＋演技'},
+  {emoji:'🌹🗡️', answer:'薔薇にはとげがある', hint:'良いものには欠点もある', category:'proverb', difficulty:2, emojiHint:'バラ＋剣（とげ）'},
+  {emoji:'⏰💫', answer:'時は金なり', hint:'時間はお金と同じくらい大切', category:'proverb', difficulty:1, emojiHint:'時計＋金（きらきら）'},
+  // 食べ物 (difficulty 1-3)
+  {emoji:'🍎🥧', answer:'アップルパイ', hint:'定番のアメリカンスイーツ', category:'food', difficulty:1, emojiHint:'リンゴ＋パイ'},
+  {emoji:'🍫🍰', answer:'チョコレートケーキ', hint:'誕生日の定番デザート', category:'food', difficulty:1, emojiHint:'チョコ＋ケーキ'},
+  {emoji:'🍋🍹', answer:'レモネード', hint:'夏に飲みたい爽やか飲料', category:'food', difficulty:1, emojiHint:'レモン＋ジュース'},
+  {emoji:'🥑🍞🥚', answer:'アボカドトースト', hint:'SNS映えする朝食', category:'food', difficulty:1, emojiHint:'アボカド＋パン＋卵'},
+  {emoji:'🍓🥛🌀', answer:'ストロベリースムージー', hint:'ミキサーで作る健康ドリンク', category:'food', difficulty:2, emojiHint:'イチゴ＋牛乳＋渦巻き（ミキサー）'},
+  {emoji:'🍊🍰🎂', answer:'オレンジタルト', hint:'フランスの洋菓子', category:'food', difficulty:2, emojiHint:'オレンジ＋タルト台'},
+  {emoji:'🧅🧅🥩🥘', answer:'フレンチオニオンスープ', hint:'飴色玉ねぎとチーズが特徴', category:'food', difficulty:3, emojiHint:'玉ねぎ＋肉＋煮込み料理'},
+  {emoji:'🌶️🍜🥜', answer:'坦々麺', hint:'ゴマとラー油の中国麺料理', category:'food', difficulty:2, emojiHint:'唐辛子＋ラーメン＋ピーナッツ'},
+  {emoji:'🫐🫙', answer:'ブルーベリージャム', hint:'パンに塗る甘い保存食', category:'food', difficulty:1, emojiHint:'ブルーベリー＋瓶'},
+  {emoji:'🥭🍦', answer:'マンゴーアイス', hint:'南国フルーツの冷たいスイーツ', category:'food', difficulty:1, emojiHint:'マンゴー＋アイスクリーム'},
+  {emoji:'🧄🍝', answer:'アヒージョ', hint:'にんにくオイルで煮込む料理', category:'food', difficulty:3, emojiHint:'ニンニク＋パスタ（オイル料理）'},
+  {emoji:'🫘☕', answer:'カフェオレ', hint:'コーヒーと牛乳のブレンド', category:'food', difficulty:1, emojiHint:'コーヒー豆＋コーヒーカップ'},
+  // 文化 (difficulty 1-3)
+  {emoji:'🎸🎤👥', answer:'ロックコンサート', hint:'バンドが演奏するライブイベント', category:'culture', difficulty:1, emojiHint:'ギター＋マイク＋観客'},
+  {emoji:'🎭🎪🃏', answer:'サーカス', hint:'曲芸と道化師のショー', category:'culture', difficulty:1, emojiHint:'演劇マスク＋テント＋ジョーカー'},
+  {emoji:'🖌️🖼️🎨', answer:'美術館', hint:'絵画や彫刻を展示する場所', category:'culture', difficulty:1, emojiHint:'絵筆＋絵画＋パレット'},
+  {emoji:'📚🏛️📜', answer:'図書館', hint:'本を借りられる公共施設', category:'culture', difficulty:1, emojiHint:'本＋建物＋巻物'},
+  {emoji:'🎮👾🕹️', answer:'テレビゲーム', hint:'コントローラーで操作するエンタメ', category:'culture', difficulty:1, emojiHint:'ゲームコントローラー＋宇宙人＋ジョイスティック'},
+  {emoji:'⛩️🌸🗾', answer:'日本の春', hint:'桜が咲き誇る季節', category:'culture', difficulty:2, emojiHint:'鳥居＋桜＋日本地図'},
+  {emoji:'🎻🎼🎹', answer:'クラシックコンサート', hint:'オーケストラが奏でる音楽会', category:'culture', difficulty:2, emojiHint:'バイオリン＋楽譜＋ピアノ'},
+  {emoji:'🌍🤝🕊️', answer:'国連総会', hint:'世界の国々が集まる会議', category:'culture', difficulty:3, emojiHint:'地球＋握手＋平和の鳩'},
+  {emoji:'🏆⚽🌍', answer:'ワールドカップ', hint:'4年に1度のサッカー祭典', category:'culture', difficulty:1, emojiHint:'トロフィー＋サッカーボール＋地球'},
+  {emoji:'📡🔭🌌', answer:'天文台', hint:'星を観察する施設', category:'culture', difficulty:2, emojiHint:'アンテナ＋望遠鏡＋銀河'},
+  {emoji:'🎃👻🕯️', answer:'ハロウィン', hint:'10月31日の仮装イベント', category:'culture', difficulty:1, emojiHint:'かぼちゃ＋お化け＋キャンドル'},
+  {emoji:'🎆🎇🎊', answer:'花火大会', hint:'夏の風物詩', category:'culture', difficulty:1, emojiHint:'花火＋スパークル＋クラッカー'},
+  {emoji:'🧘‍♀️🌅🏔️', answer:'ヨガリトリート', hint:'自然の中で心と体を整える', category:'culture', difficulty:3, emojiHint:'瞑想＋日の出＋山'},
+  {emoji:'🎪🎠🎡', answer:'遊園地', hint:'ジェットコースターがある施設', category:'culture', difficulty:1, emojiHint:'サーカス風テント＋メリーゴーランド＋観覧車'},
+];
+
+let currentQuestion = null;
+let currentMode = 'all';
+let currentDifficulty = 0; // 0 = all
+let timerEnabled = false;
+let timerInterval = null;
+let timerLeft = 30;
+let hintUsed = false;
+let emojiHintShown = false;
+let dailyCompleted = false;
+
+// LocalStorage keys
+const LS = {
+  streak: 'emoji_streak',
+  correct: 'emoji_correct',
+  total: 'emoji_total',
+  daily: 'emoji_daily_'
+};
+
+function loadStats() {
+  const streak = parseInt(localStorage.getItem(LS.streak) || '0');
+  const correct = parseInt(localStorage.getItem(LS.correct) || '0');
+  const total = parseInt(localStorage.getItem(LS.total) || '0');
+  document.getElementById('streakCount').textContent = streak;
+  document.getElementById('correctCount').textContent = correct;
+  document.getElementById('totalPlayed').textContent = total;
+  const acc = total > 0 ? Math.round(correct / total * 100) + '%' : '-';
+  document.getElementById('accuracyRate').textContent = acc;
+}
+
+function saveStats(won) {
+  let streak = parseInt(localStorage.getItem(LS.streak) || '0');
+  let correct = parseInt(localStorage.getItem(LS.correct) || '0');
+  let total = parseInt(localStorage.getItem(LS.total) || '0');
+  total++;
+  if (won) { correct++; streak++; }
+  else { streak = 0; }
+  localStorage.setItem(LS.streak, streak);
+  localStorage.setItem(LS.correct, correct);
+  localStorage.setItem(LS.total, total);
+  loadStats();
+}
+
+function getTodayKey() {
+  return new Date().toISOString().slice(0,10);
+}
+
+function getFilteredQuestions() {
+  let qs = QUESTIONS;
+  if (currentMode !== 'all' && currentMode !== 'daily') {
+    qs = qs.filter(q => q.category === currentMode);
+  }
+  if (currentDifficulty > 0) {
+    qs = qs.filter(q => q.difficulty === currentDifficulty);
+  }
+  return qs;
+}
+
+function getDailyQuestion() {
+  const today = getTodayKey();
+  const seed = today.replace(/-/g,'');
+  const idx = parseInt(seed) % QUESTIONS.length;
+  return QUESTIONS[idx];
+}
+
+function pickRandom(qs) {
+  if (!qs.length) return QUESTIONS[0];
+  return qs[Math.floor(Math.random() * qs.length)];
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.className = 'tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-600';
+  });
+  const active = document.getElementById('tab-' + mode);
+  if (active) active.className = 'tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium bg-orange-500 text-white';
+  document.getElementById('dailySection').classList.toggle('hidden', mode !== 'daily');
+  nextQuestion();
+}
+
+function setDifficulty(d) {
+  currentDifficulty = currentDifficulty === d ? 0 : d;
+  document.querySelectorAll('.diff-btn').forEach(b => {
+    b.className = 'diff-btn px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600';
+  });
+  if (currentDifficulty > 0) {
+    const btn = document.getElementById('diff-' + d);
+    const colors = ['','bg-green-500','bg-yellow-500','bg-red-500'];
+    btn.className = 'diff-btn px-3 py-1 rounded-full text-xs font-medium ' + colors[d] + ' text-white';
+  }
+  nextQuestion();
+}
+
+function toggleTimer() {
+  timerEnabled = document.getElementById('timerToggle').checked;
+  document.getElementById('timerContainer').classList.toggle('hidden', !timerEnabled);
+  if (!timerEnabled) clearInterval(timerInterval);
+  else startTimer();
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timerLeft = 30;
+  updateTimerUI();
+  timerInterval = setInterval(() => {
+    timerLeft--;
+    updateTimerUI();
+    if (timerLeft <= 0) {
+      clearInterval(timerInterval);
+      revealAnswer(false);
+    }
+  }, 1000);
+}
+
+function updateTimerUI() {
+  document.getElementById('timerBar').style.width = (timerLeft / 30 * 100) + '%';
+  document.getElementById('timerText').textContent = timerLeft + '秒';
+  const bar = document.getElementById('timerBar');
+  if (timerLeft > 15) bar.className = 'h-3 bg-gradient-to-r from-green-400 to-green-500 transition-all duration-1000 rounded-full';
+  else if (timerLeft > 7) bar.className = 'h-3 bg-gradient-to-r from-yellow-400 to-orange-400 transition-all duration-1000 rounded-full';
+  else bar.className = 'h-3 bg-gradient-to-r from-red-400 to-red-600 transition-all duration-1000 rounded-full';
+}
+
+function nextQuestion() {
+  clearInterval(timerInterval);
+  hintUsed = false;
+  emojiHintShown = false;
+  document.getElementById('answerInput').value = '';
+  document.getElementById('feedback').classList.add('hidden');
+  document.getElementById('answerReveal').classList.add('hidden');
+  document.getElementById('firstCharHint').classList.add('hidden');
+  document.getElementById('emojiHintPop').classList.add('hidden');
+  document.getElementById('answerInput').disabled = false;
+
+  if (currentMode === 'daily') {
+    currentQuestion = getDailyQuestion();
+    updateDailyUI();
+  } else {
+    const qs = getFilteredQuestions();
+    currentQuestion = pickRandom(qs);
+  }
+
+  renderQuestion();
+  if (timerEnabled) startTimer();
+  document.getElementById('answerInput').focus();
+}
+
+function renderQuestion() {
+  const q = currentQuestion;
+  document.getElementById('emojiDisplay').textContent = q.emoji;
+  document.getElementById('categoryBadge').textContent = {
+    movie:'🎬 映画', proverb:'📖 ことわざ', food:'🍽️ 食べ物', culture:'🎸 文化'
+  }[q.category] || '🎮 問題';
+  const diffs = ['','⭐ 初級','⭐⭐ 中級','⭐⭐⭐ 上級'];
+  document.getElementById('diffBadge').textContent = diffs[q.difficulty];
+  // Bounce animation
+  const disp = document.getElementById('emojiDisplay');
+  disp.classList.remove('bounce-in');
+  void disp.offsetWidth;
+  disp.classList.add('bounce-in');
+}
+
+function showHintPop() {
+  if (!currentQuestion) return;
+  const pop = document.getElementById('emojiHintPop');
+  if (!emojiHintShown) {
+    pop.textContent = '絵文字の意味: ' + currentQuestion.emojiHint;
+    pop.classList.remove('hidden');
+    emojiHintShown = true;
+  } else {
+    pop.classList.add('hidden');
+    emojiHintShown = false;
+  }
+}
+
+function showFirstCharHint() {
+  if (!currentQuestion) return;
+  const hint = document.getElementById('firstCharHint');
+  hint.textContent = '💡 最初の文字: 「' + currentQuestion.answer[0] + '」';
+  hint.classList.remove('hidden');
+  hintUsed = true;
+}
+
+function checkAnswer() {
+  if (!currentQuestion) return;
+  const input = document.getElementById('answerInput');
+  const val = input.value.trim();
+  if (!val) return;
+  const correct = val.toLowerCase() === currentQuestion.answer.toLowerCase();
+  if (correct) {
+    revealAnswer(true);
+  } else {
+    const fb = document.getElementById('feedback');
+    fb.textContent = '❌ 惜しい！もう一度試してみて';
+    fb.className = 'mt-3 text-center text-sm font-medium text-red-500';
+    fb.classList.remove('hidden');
+    const card = document.getElementById('quizCard');
+    card.classList.add('shake');
+    setTimeout(() => card.classList.remove('shake'), 400);
+  }
+}
+
+function revealAnswer(won) {
+  clearInterval(timerInterval);
+  document.getElementById('answerInput').disabled = true;
+  const fb = document.getElementById('feedback');
+  if (won) {
+    fb.textContent = '🎉 正解！' + (hintUsed ? '（ヒント使用）' : '');
+    fb.className = 'mt-3 text-center text-sm font-medium text-green-600';
+    document.getElementById('quizCard').classList.add('pulse-green');
+    setTimeout(() => document.getElementById('quizCard').classList.remove('pulse-green'), 600);
+  } else {
+    fb.textContent = '⏰ 時間切れ！';
+    fb.className = 'mt-3 text-center text-sm font-medium text-orange-500';
+  }
+  fb.classList.remove('hidden');
+  document.getElementById('correctAnswerText').textContent = currentQuestion.answer;
+  document.getElementById('answerDesc').textContent = currentQuestion.hint;
+  document.getElementById('answerReveal').classList.remove('hidden');
+  saveStats(won);
+  if (currentMode === 'daily') saveDailyComplete();
+}
+
+function saveDailyComplete() {
+  const key = LS.daily + getTodayKey();
+  localStorage.setItem(key, '1');
+  updateDailyUI();
+}
+
+function updateDailyUI() {
+  const key = LS.daily + getTodayKey();
+  const done = localStorage.getItem(key) === '1';
+  const status = document.getElementById('dailyStatus');
+  if (done) {
+    status.textContent = '✅ 今日のチャレンジ完了！明日また挑戦してね';
+  } else {
+    status.textContent = '🎯 今日の問題に挑戦中...';
+  }
+}
+
+// Init
+loadStats();
+nextQuestion();
+</script>
+</body>
+</html>
